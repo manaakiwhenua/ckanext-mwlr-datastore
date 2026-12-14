@@ -1,5 +1,4 @@
 import pytest
-import ckan.plugins.toolkit as tk
 import ckan.plugins as plugins
 from ckanext.bsi_restricted_resources.tests.access_scenario_helpers import (
     ALL_ACCESS_SCENARIOS,
