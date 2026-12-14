@@ -1,5 +1,4 @@
 import json
-
 import pytest
 from ckan.tests import helpers
 from ckanext.bsi_restricted_resources.tests.access_scenario_helpers import (
@@ -67,24 +66,35 @@ def imported_resource(access_scenario):
     )
 
 
-@pytest.mark.parametrize(
-    ACCESS_PARAMETERS,
-    [
-        pytest.param(
-            UserType.MEMBER,
-            False,
-            ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="member-cannot-see-restricted-job",
-        ),
-        pytest.param(
-            UserType.DATASET_CREATOR,
-            False,
-            ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="creator-can-see-restricted-job",
-        ),
-    ],
-)
-def test_datapusher_status_protects_job_details(app, access_scenario, monkeypatch):
+RESOURCE_UPDATE_PERMISSION_CASES = [
+    pytest.param(
+        UserType.MEMBER,
+        False,
+        ResourceAccessLevel.RESTRICT_TO_EDITORS,
+        False,
+        id="member-cannot-read-or-update",
+    ),
+    pytest.param(
+        UserType.MEMBER,
+        False,
+        ResourceAccessLevel.RESTRICT_TO_COLLECTION_MEMBERS,
+        False,
+        id="member-can-read-but-not-update",
+    ),
+    pytest.param(
+        UserType.DATASET_CREATOR,
+        False,
+        ResourceAccessLevel.RESTRICT_TO_EDITORS,
+        True,
+        id="creator-can-read-and-update",
+    ),
+]
+
+RESOURCE_UPDATE_PERMISSION_PARAMETERS = "user_type, dataset_is_private, resource_access_level, can_update_resource"
+
+
+@pytest.mark.parametrize(RESOURCE_UPDATE_PERMISSION_PARAMETERS, RESOURCE_UPDATE_PERMISSION_CASES)
+def test_datapusher_status_requires_update_permission(app, access_scenario, can_update_resource, monkeypatch):
     from ckanext.datapusher_plus.logic import (
         action as dp_action,
     )  # Have to do the import after the pytest ckan_config has been applied
@@ -114,13 +124,20 @@ def test_datapusher_status_protects_job_details(app, access_scenario, monkeypatc
         },
     )
 
-    action_url, headers = create_url_with_headers(access_scenario["user"], "datapusher_status", resource_id=resource_id)
+    # Confirm the read permission separately from the datapusher_status permission - datapusher_status requires resource_update permission.
+    read_url, headers = create_url_with_headers(access_scenario["user"], "resource_show", id=resource_id)
+    read_response = app.get(read_url, headers=headers)
+    assert read_response.status_code == (200 if access_scenario["user_has_resource_access"] else 403)
+
+    datapusher_status_url, headers = create_url_with_headers(
+        access_scenario["user"], "datapusher_status", resource_id=resource_id
+    )
     response = app.get(
-        action_url,
+        datapusher_status_url,
         headers=headers,
     )
 
-    if access_scenario["user_has_resource_access"]:
+    if can_update_resource:
         assert response.status_code == 200
         assert response.json["success"] is True
         assert log_message in response.text
@@ -136,19 +153,19 @@ def test_datapusher_status_protects_job_details(app, access_scenario, monkeypatc
             UserType.ANONYMOUS,
             False,
             ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="anonymous-user-restricted-to-editors-resource-denied",
+            id="anonymous-user-restricted-to-editors-access-denied",
         ),
         pytest.param(
             UserType.MEMBER,
             False,
             ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="member-restricted-to-collection-members-resource-denied",
+            id="member-restricted-to-collection-members-access-denied",
         ),
         pytest.param(
             UserType.DATASET_CREATOR,
             False,
             ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="dataset-creator-restricted-to-editors-resource-allowed",
+            id="dataset-creator-restricted-to-editors-access-allowed",
         ),
     ],
 )
@@ -177,25 +194,35 @@ def test_imported_resource_access_in_datastore_search(app, access_scenario, impo
     ACCESS_PARAMETERS,
     [
         pytest.param(
+            UserType.ANONYMOUS,
+            False,
+            ResourceAccessLevel.RESTRICT_TO_EDITORS,
+            id="anonymous-user-restrict-to-editors-access-denied",
+        ),
+        pytest.param(
             UserType.MEMBER,
             False,
             ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="member-denied",
+            id="member-user-restrict-to-editors-access-denied",
+        ),
+        pytest.param(
+            UserType.MEMBER,
+            False,
+            ResourceAccessLevel.RESTRICT_TO_COLLECTION_MEMBERS,
+            id="member-user-restrict-to-collection-members-access-allowed",
         ),
         pytest.param(
             UserType.DATASET_CREATOR,
             False,
             ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="creator-allowed",
+            id="creator-user-restrict-to-editors-access-allowed",
         ),
     ],
 )
-def test_datapusher_task_status_show_masks_error(app, access_scenario):
-    resource_id = access_scenario["resource"]["id"]
-    sensitive_error = "synthetic-restricted-url"
+def test_datapusher_task_status_protects_error_and_value(app, access_scenario):
 
-    # Create a datapusher_plus task in an error state containing a sensitive error message.
-    helpers.call_action(
+    resource_id = access_scenario["resource"]["id"]
+    task = helpers.call_action(
         "task_status_update",
         context={"user": access_scenario["dataset_creator_user_id"]},
         entity_id=resource_id,
@@ -203,27 +230,25 @@ def test_datapusher_task_status_show_masks_error(app, access_scenario):
         task_type="datapusher_plus",
         key="datapusher_plus",
         state="error",
-        value="{}",
-        error=json.dumps({"message": sensitive_error}),
+        value=json.dumps({"detail": "synthetic-sensitive-value"}),
+        error=json.dumps({"message": "synthetic-sensitive-error"}),
     )
-
-    # Test lookup by entity ID with task type and key.
-    # There's also a lookup just by the Datapusher task ID, but I think just testing the entity_id one is fine.
-    params = {
-        "entity_id": resource_id,
-        "task_type": "datapusher_plus",
-        "key": "datapusher_plus",
-    }
+    params = {"id": task["id"]}
 
     url, headers = create_url_with_headers(access_scenario["user"], "task_status_show", **params)
     response = app.get(url, headers=headers)
 
     assert response.status_code == 200
+    assert response.json["success"] is True
+
+    result = response.json["result"]
 
     if access_scenario["user_has_resource_access"]:
-        assert sensitive_error in response.text
+        assert json.loads(result["error"])["message"] == "synthetic-sensitive-error"
+        assert json.loads(result["value"])["detail"] == "synthetic-sensitive-value"
     else:
-        assert sensitive_error not in response.text
+        assert "synthetic-sensitive-error" not in response.text
+        assert "synthetic-sensitive-value" not in response.text
 
 
 # datastore_search_sql is disabled by default.
@@ -236,13 +261,13 @@ def test_datapusher_task_status_show_masks_error(app, access_scenario):
             UserType.MEMBER,
             False,
             ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="user-member-restrict-to-editors-denied",
+            id="user-member-restrict-to-editors-access-denied",
         ),
         pytest.param(
             UserType.DATASET_CREATOR,
             False,
             ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="user-dataset-creator-restrict-to-editors-allowed",
+            id="user-dataset-creator-restrict-to-editors-access-allowed",
         ),
     ],
 )
@@ -256,4 +281,50 @@ def test_datastore_sql_conforms_to_expected_resource_access(app, access_scenario
         assert response.json["result"]["records"][0]["test_value"] == "restricted-row"
     else:
         assert response.status_code == 403
+        assert "restricted-row" not in response.text
+
+
+@pytest.mark.parametrize(
+    ACCESS_PARAMETERS,
+    [
+        pytest.param(
+            UserType.ANONYMOUS,
+            False,
+            ResourceAccessLevel.RESTRICT_TO_EDITORS,
+            id="anonymous-user-restrict-to-editors-access-denied",
+        ),
+        pytest.param(
+            UserType.MEMBER,
+            False,
+            ResourceAccessLevel.RESTRICT_TO_EDITORS,
+            id="member-user-restrict-to-editors-access-denied",
+        ),
+        pytest.param(
+            UserType.MEMBER,
+            False,
+            ResourceAccessLevel.RESTRICT_TO_COLLECTION_MEMBERS,
+            id="member-user-restrict-to-collection-members-access-allowed",
+        ),
+        pytest.param(
+            UserType.DATASET_CREATOR,
+            False,
+            ResourceAccessLevel.RESTRICT_TO_EDITORS,
+            id="creator-user-restrict-to-editors-access-allowed",
+        ),
+    ],
+)
+def test_datastore_dump_respects_resource_access(app, access_scenario, imported_resource):
+    user = access_scenario["user"]
+    headers = {"Authorization": user["token"]} if user else {}
+
+    response = app.get(
+        f"/datastore/dump/{imported_resource}?format=json",
+        headers=headers,
+    )
+
+    if access_scenario["user_has_resource_access"]:
+        assert response.status_code == 200
+        assert "restricted-row" in response.text
+    else:
+        assert response.status_code == 404
         assert "restricted-row" not in response.text

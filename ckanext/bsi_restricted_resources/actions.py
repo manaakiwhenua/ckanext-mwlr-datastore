@@ -290,8 +290,8 @@ def task_status_show(next_action, context, data_dict):
     except (tk.NotAuthorized, tk.ObjectNotFound):
         return {
             **task,
-            "error": "{Potentially sensitive error has been masked}",
-            "value": "{Potentially sensitive value has been masked}",
+            "error": "Potentially sensitive error has been masked",
+            "value": "Potentially sensitive value has been masked",
         }
 
     return task
