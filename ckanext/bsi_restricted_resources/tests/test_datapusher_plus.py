@@ -230,8 +230,8 @@ def test_datapusher_task_status_protects_error_and_value(app, access_scenario):
         task_type="datapusher_plus",
         key="datapusher_plus",
         state="error",
-        value=json.dumps({"detail": "synthetic-sensitive-value"}),
-        error=json.dumps({"message": "synthetic-sensitive-error"}),
+        value=json.dumps({"detail": "sensitive-value"}),
+        error=json.dumps({"message": "sensitive-error"}),
     )
     params = {"id": task["id"]}
 
@@ -244,11 +244,11 @@ def test_datapusher_task_status_protects_error_and_value(app, access_scenario):
     result = response.json["result"]
 
     if access_scenario["user_has_resource_access"]:
-        assert json.loads(result["error"])["message"] == "synthetic-sensitive-error"
-        assert json.loads(result["value"])["detail"] == "synthetic-sensitive-value"
+        assert json.loads(result["error"])["message"] == "sensitive-error"
+        assert json.loads(result["value"])["detail"] == "sensitive-value"
     else:
-        assert "synthetic-sensitive-error" not in response.text
-        assert "synthetic-sensitive-value" not in response.text
+        assert json.loads(result["error"]) == {"message": "Potentially sensitive error has been masked."}
+        assert json.loads(result["value"]) == {"message": "Potentially sensitive value has been masked"}
 
 
 # datastore_search_sql is disabled by default.

@@ -6,6 +6,7 @@ import ckan.lib.base as base
 from ckanext.bsi_restricted_resources.types import ResourceAccessLevel
 from ckanext.bsi_restricted_resources.models import RestrictedResourceAccess
 import ckan.model.meta as meta
+import json
 
 
 @tk.chained_action
@@ -290,8 +291,8 @@ def task_status_show(next_action, context, data_dict):
     except (tk.NotAuthorized, tk.ObjectNotFound):
         return {
             **task,
-            "error": "Potentially sensitive error has been masked",
-            "value": "Potentially sensitive value has been masked",
+            "error": json.dumps({"message": "Potentially sensitive error has been masked."}),
+            "value": json.dumps({"message": "Potentially sensitive value has been masked"}),
         }
 
     return task
