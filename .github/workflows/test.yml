@@ -20,7 +20,7 @@ jobs:
         # belongs in those marks, not here.
         include:
           - ckan: "2.12"
-            plugins: "mwlr_datastore tracking dataset_approval scheming_datasets bsi_restricted_resources activity"
+            plugins: "mwlr_datastore tracking dataset_approval scheming_datasets bsi_restricted_resources activity datapusher_plus"
     container:
       image: ckan/ckan-dev:${{ matrix.ckan }}
       # The 2.11+ dev images end on USER ckan; the runner's checkout and state
