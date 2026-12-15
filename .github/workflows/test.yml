@@ -53,6 +53,14 @@ jobs:
           pip install -r requirements.txt
           pip install -r dev-requirements.txt
           pip install -e .
+      - name: Install datapusher-plus the way the DataStore image does (see ckan/Dockerfile)
+        # fiona has no Python 3.14 wheel so it compiles against libgdal. The pins are the
+        # earliest pandas/shapely/pyproj with 3.14 wheels, and datapusher-plus goes in
+        # --no-deps so pip doesn't fight its own pins.
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends libgdal-dev g++
+          pip install "pandas==2.3.3" "shapely==2.1.2" "pyproj==3.8.0" "semver==2.13.0" "datasize==1.0.0" "jinja2>=3.1.4" "fiona==1.10.1"
+          pip install --no-deps "git+https://github.com/manaakiwhenua/datapusher-plus@f73c8440f1593a2ad616762a0df00322106e9e1b" 
       - name: Point test.ini at the container's CKAN and the plugin set for this CKAN
         run: |
           sed -i -e 's/use = config:.*/use = config:\/srv\/app\/src\/ckan\/test-core.ini/' test.ini
