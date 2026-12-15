@@ -25,6 +25,8 @@ def create_users(user_types):
     return users
 
 
+# The apparently unused parameters like activity_db_test_setup, with_plugins, clean_db, clean_index
+# are used by pytest and they do the test environment setup and teardown (e.g. cleaning up the database and index)
 @pytest.fixture
 def access_scenario(
     user_type,

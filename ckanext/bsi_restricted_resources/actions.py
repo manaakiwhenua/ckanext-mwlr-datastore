@@ -6,6 +6,7 @@ import ckan.lib.base as base
 from ckanext.bsi_restricted_resources.types import ResourceAccessLevel
 from ckanext.bsi_restricted_resources.models import RestrictedResourceAccess
 import ckan.model.meta as meta
+import json
 
 
 @tk.chained_action
@@ -272,6 +273,31 @@ def mask_historical_dataset(context, dataset):
     }
 
 
+@tk.chained_action
+@tk.side_effect_free
+def task_status_show(next_action, context, data_dict):
+    access_context = context.copy()
+    task = next_action(context, data_dict)
+
+    if task["task_type"] != "datapusher_plus":
+        return task
+
+    try:
+        tk.check_access(
+            "resource_show",
+            access_context,
+            {"id": task["entity_id"]},
+        )
+    except (tk.NotAuthorized, tk.ObjectNotFound):
+        return {
+            **task,
+            "error": json.dumps({"message": "Potentially sensitive error has been masked."}),
+            "value": json.dumps({"message": "Potentially sensitive value has been masked"}),
+        }
+
+    return task
+
+
 def get_actions():
     return {
         "resource_view_list": resource_view_list,
@@ -286,4 +312,5 @@ def get_actions():
         "recently_changed_packages_activity_list": recently_changed_packages_activity_list,
         "organization_activity_list": organization_activity_list,
         "user_activity_list": user_activity_list,
+        "task_status_show": task_status_show,
     }

@@ -1,10 +1,10 @@
 import pytest
-import ckan.plugins.toolkit as tk
 import ckan.plugins as plugins
 from ckanext.bsi_restricted_resources.tests.access_scenario_helpers import (
     ALL_ACCESS_SCENARIOS,
     ACCESS_PARAMETERS,
     get_resource_data_that_should_be_masked,
+    create_url_with_headers,
 )
 import json
 from ckan.tests import helpers
@@ -35,12 +35,6 @@ def get_unmasked_resource_data(resource):
         "Test setup failed: there is no unmasked resource data to check"
     )
     return unmasked_resource_data
-
-
-def create_url_with_headers(user, logic_function, **kwargs):
-    headers = {"Authorization": user["token"]} if user else {}
-    url = tk.url_for("api.action", ver=3, logic_function=logic_function, **kwargs)
-    return url, headers
 
 
 @pytest.mark.parametrize(ACCESS_PARAMETERS, ALL_ACCESS_SCENARIOS)
