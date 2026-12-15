@@ -60,7 +60,7 @@ jobs:
         run: |
           apt-get update && apt-get install -y --no-install-recommends libgdal-dev g++
           pip install "pandas==2.3.3" "shapely==2.1.2" "pyproj==3.8.0" "semver==2.13.0" "datasize==1.0.0" "jinja2>=3.1.4" "fiona==1.10.1"
-          pip install --no-deps "git+https://github.com/manaakiwhenua/datapusher-plus@f73c8440f1593a2ad616762a0df00322106e9e1b" 
+          pip install --no-deps -e "git+https://github.com/manaakiwhenua/datapusher-plus@f73c8440f1593a2ad616762a0df00322106e9e1b#egg=datapusher-plus"
       - name: Point test.ini at the container's CKAN and the plugin set for this CKAN
         run: |
           sed -i -e 's/use = config:.*/use = config:\/srv\/app\/src\/ckan\/test-core.ini/' test.ini
