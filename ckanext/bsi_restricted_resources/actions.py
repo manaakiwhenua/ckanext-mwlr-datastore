@@ -44,16 +44,25 @@ def resource_view_list(next_action, context, data_dict):
         raise
 
 
+# These fields must not be populated from restricted resource metadata.
+SAFE_DATASET_FACETS = frozenset({"organization", "groups", "tags", "license_id", "vocab_author", "res_format"})
+
+
 @tk.chained_action
 @tk.side_effect_free
 def package_search(next_action, context, data_dict):
-
     search_result = next_action(context, data_dict)
-    masked_search_results = [mask_dataset_resources(context, dataset) for dataset in search_result["results"]]
+
+    masked_facet_fields = (set(search_result["facets"]) | set(search_result["search_facets"])) - SAFE_DATASET_FACETS
 
     return {
         **search_result,
-        "results": masked_search_results,
+        "results": [mask_dataset_resources(context, dataset) for dataset in search_result["results"]],
+        "facets": {name: values for name, values in search_result["facets"].items() if name in SAFE_DATASET_FACETS},
+        "search_facets": {
+            name: values for name, values in search_result["search_facets"].items() if name in SAFE_DATASET_FACETS
+        },
+        "masked_facet_fields": sorted(masked_facet_fields),
     }
 
 
@@ -81,6 +90,20 @@ def package_show(next_action, context, data_dict):
 
 @tk.chained_action
 @tk.side_effect_free
+def tag_show(next_action, context, data_dict):
+    tag = next_action(context, data_dict)
+
+    if "packages" not in tag:
+        return tag
+
+    return {
+        **tag,
+        "packages": [mask_dataset_resources(context, dataset) for dataset in tag["packages"]],
+    }
+
+
+@tk.chained_action
+@tk.side_effect_free
 def current_package_list_with_resources(next_action, context, data_dict):
 
     dataset_list = next_action(context, data_dict)
@@ -91,6 +114,22 @@ def current_package_list_with_resources(next_action, context, data_dict):
 @tk.chained_action
 @tk.side_effect_free
 def package_activity_list(next_action, context, data_dict):
+
+    activity_list = next_action(context, data_dict)
+    return mask_activity_list(context, activity_list)
+
+
+@tk.chained_action
+@tk.side_effect_free
+def dashboard_activity_list(next_action, context, data_dict):
+
+    activity_list = next_action(context, data_dict)
+    return mask_activity_list(context, activity_list)
+
+
+@tk.chained_action
+@tk.side_effect_free
+def group_activity_list(next_action, context, data_dict):
 
     activity_list = next_action(context, data_dict)
     return mask_activity_list(context, activity_list)
@@ -313,4 +352,7 @@ def get_actions():
         "organization_activity_list": organization_activity_list,
         "user_activity_list": user_activity_list,
         "task_status_show": task_status_show,
+        "tag_show": tag_show,
+        "dashboard_activity_list": dashboard_activity_list,
+        "group_activity_list": group_activity_list,
     }
