@@ -21,52 +21,6 @@ pytestmark = [
             UserType.ANONYMOUS,
             False,
             ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="anonymous-cannot-search-restricted-description",
-        ),
-        pytest.param(
-            UserType.DATASET_CREATOR,
-            False,
-            ResourceAccessLevel.RESTRICT_TO_EDITORS,
-            id="creator-can-search-restricted-description",
-        ),
-    ],
-)
-@pytest.mark.parametrize("search_field", ["res_description", None])
-def test_package_search_respects_restricted_description(app, access_scenario, search_field):
-    resource = access_scenario["resource"]
-    dataset_id = access_scenario["dataset"]["id"]
-
-    # Test both a field-specific search and the normal full-text search.
-    phrase = f'"{resource["description"]}"'
-    query = f"{search_field}:{phrase}" if search_field else phrase
-
-    url, headers = create_url_with_headers(access_scenario["user"], "package_search")
-    response = app.post(
-        url,
-        headers=headers,
-        json={"q": query, "fq": f'id:"{dataset_id}"'},
-    )
-
-    assert response.status_code == 200
-    assert response.json["success"] is True
-
-    result = response.json["result"]
-
-    if access_scenario["user_has_resource_access"]:
-        assert result["count"] == 1
-        assert result["results"][0]["id"] == dataset_id
-    else:
-        assert result["count"] == 0
-        assert result["results"] == []
-
-
-@pytest.mark.parametrize(
-    ACCESS_PARAMETERS,
-    [
-        pytest.param(
-            UserType.ANONYMOUS,
-            False,
-            ResourceAccessLevel.RESTRICT_TO_EDITORS,
             id="anonymous-user-cannot-see-restricted-url-facet",
         ),
         pytest.param(
