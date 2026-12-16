@@ -30,11 +30,15 @@ def resource_view_list(next_action, context, data_dict):
 
         dataset_view_page = "dataset.read"
         resource_view_page = "dataset_resource.read"
+        activity_resource_history_page = "activity.resource_history"
 
         if request_endpoint == dataset_view_page:
             return []  # no preview for this restricted resource, allows the dataset page to render without errors
 
-        if request_endpoint == resource_view_page:
+        if request_endpoint in (
+            resource_view_page,
+            activity_resource_history_page,
+        ):
             # raise an HTTP 403 Forbidden error for restricted resources - shows an '403 Forbidden' page to the user
             base.abort(
                 403,
@@ -337,6 +341,75 @@ def task_status_show(next_action, context, data_dict):
     return task
 
 
+@tk.chained_action
+@tk.side_effect_free
+def dataset_followee_list(next_action, context, data_dict):
+    access_context = tk.fresh_context(
+        context
+    )  # followee list endpoints set 'ignore_auth' to true, so a fresh context is needed to check access for the masking
+    datasets = next_action(context.copy(), data_dict)
+
+    return [mask_dataset_resources(access_context, dataset) for dataset in datasets]
+
+
+@tk.chained_action
+@tk.side_effect_free
+def followee_list(next_action, context, data_dict):
+    access_context = tk.fresh_context(context)
+    followees = next_action(context.copy(), data_dict)
+
+    masked_followees = []
+    for followee in followees:
+        if followee["type"] == "dataset":
+            masked_followees.append(
+                {
+                    **followee,
+                    "dict": mask_dataset_resources(access_context, followee["dict"]),
+                }
+            )
+        elif followee["type"] in ("group", "organization"):
+            masked_followees.append(
+                {
+                    **followee,
+                    "dict": mask_followee_group(access_context, followee["dict"]),
+                }
+            )
+        else:
+            masked_followees.append(followee)
+
+    return masked_followees
+
+
+def mask_followee_group(context, group):
+    masked_group = {**group}
+
+    if "packages" in group:
+        masked_group["packages"] = [mask_dataset_resources(context, dataset) for dataset in group["packages"]]
+
+    if "groups" in group:
+        masked_group["groups"] = [mask_followee_group(context, subgroup) for subgroup in group["groups"]]
+
+    return masked_group
+
+
+@tk.chained_action
+@tk.side_effect_free
+def group_followee_list(next_action, context, data_dict):
+    access_context = tk.fresh_context(context)
+    groups = next_action(context.copy(), data_dict)
+
+    return [mask_followee_group(access_context, group) for group in groups]
+
+
+@tk.chained_action
+@tk.side_effect_free
+def organization_followee_list(next_action, context, data_dict):
+    access_context = tk.fresh_context(context)
+    organizations = next_action(context.copy(), data_dict)
+
+    return [mask_followee_group(access_context, organization) for organization in organizations]
+
+
 def get_actions():
     return {
         "resource_view_list": resource_view_list,
@@ -355,4 +428,8 @@ def get_actions():
         "tag_show": tag_show,
         "dashboard_activity_list": dashboard_activity_list,
         "group_activity_list": group_activity_list,
+        "dataset_followee_list": dataset_followee_list,
+        "followee_list": followee_list,
+        "group_followee_list": group_followee_list,
+        "organization_followee_list": organization_followee_list,
     }
