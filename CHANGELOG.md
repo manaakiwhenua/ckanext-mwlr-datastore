@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.4.3](https://github.com/manaakiwhenua/ckanext-mwlr-datastore/compare/v2.4.2...v2.4.3) (2026-12-17)
+
+
+### Fixes
+
+* mwds 564 mask endpoints in solr ([#74](https://github.com/manaakiwhenua/ckanext-mwlr-datastore/issues/74)) ([aeb7ea9](https://github.com/manaakiwhenua/ckanext-mwlr-datastore/commit/aeb7ea951876f60053bb61c2a2c3a50a1dea4d78))
+* mwds-563 mask resources in datapusher plus ([#72](https://github.com/manaakiwhenua/ckanext-mwlr-datastore/issues/72)) ([726f432](https://github.com/manaakiwhenua/ckanext-mwlr-datastore/commit/726f4327dc310d381bbc5185b1db89f080817c54))
+
 ## [2.4.2](https://github.com/manaakiwhenua/ckanext-mwlr-datastore/compare/v2.4.1...v2.4.2) (2026-11-26)
 
 
