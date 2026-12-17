@@ -188,7 +188,7 @@ def test_user_activity_list_masks_restricted_resources(app, access_scenario):
 
 
 def test_public_activity_stream_detail_is_off():
-    """For activity_data_show and activity_diff, only those with edit access to the dataset can view the activity data, unless public_activity_stream_detail is specificallyturned on. This guards the resource metadata without additional masking. Here we'll check the public_activity_stream_detail is turned off."""
+    """For activity_data_show and activity_diff, only those with edit access to the dataset can view the activity data, unless public_activity_stream_detail is specifically turned on. This guards the resource metadata without additional masking. Here we'll check the public_activity_stream_detail is turned off."""
     import os
 
     public_activity_stream_detail_enabled = os.getenv("CKAN__AUTH__PUBLIC_ACTIVITY_STREAM_DETAIL", "false")

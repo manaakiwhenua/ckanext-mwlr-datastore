@@ -75,6 +75,7 @@ def access_scenario(
         maintainer=users[UserType.DATASET_CREATOR]["name"],
         maintainer_email=f"{users[UserType.DATASET_CREATOR]['name']}@example.invalid",
         publication_year=2024,
+        tag_string="example-tag",
         publisher="Example Publisher",
         resources=[
             {

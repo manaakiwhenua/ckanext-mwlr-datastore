@@ -23,6 +23,7 @@ import ckan.plugins.toolkit as tk
 from ckanext.bsi_restricted_resources.tests.access_scenario_helpers import (
     ALL_ACCESS_SCENARIOS,
     ACCESS_PARAMETERS,
+    create_url_with_headers,
     get_resource_data_that_should_be_masked,
 )
 from ckan.tests import helpers, factories
@@ -378,3 +379,56 @@ def test_only_editor_level_access_can_patch_restricted_resource(app, access_scen
         assert response.status_code == 200
     else:
         assert response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ACCESS_PARAMETERS,
+    [
+        pytest.param(
+            UserType.ANONYMOUS,
+            False,
+            ResourceAccessLevel.RESTRICT_TO_EDITORS,
+            id="anonymous-user-restrict-to-editors-access-denied",
+        ),
+        pytest.param(
+            UserType.MEMBER,
+            False,
+            ResourceAccessLevel.RESTRICT_TO_EDITORS,
+            id="member-restrict-to-editors-access-denied",
+        ),
+        pytest.param(
+            UserType.DATASET_CREATOR,
+            False,
+            ResourceAccessLevel.RESTRICT_TO_EDITORS,
+            id="dataset-creator-restrict-to-editors-access-permitted",
+        ),
+    ],
+)
+def test_tag_show_masks_restricted_resources(app, access_scenario):
+
+    dataset = access_scenario["dataset"]
+    resource = access_scenario["resource"]
+    tag = dataset["tags"][0]
+
+    url, headers = create_url_with_headers(
+        access_scenario["user"],
+        "tag_show",
+        id=tag["name"],
+        include_datasets=True,
+    )
+    response = app.get(url, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+
+    packages = response.json["result"]["packages"]
+    returned_dataset = next(p for p in packages if p["id"] == dataset["id"])
+    returned_resource = next(r for r in returned_dataset["resources"] if r["id"] == resource["id"])
+
+    if access_scenario["user_has_resource_access"]:
+        assert returned_resource["description"] == resource["description"]
+        assert returned_resource["url"] == resource["url"]
+    else:
+        assert returned_resource["resource_is_masked"] is True
+        assert resource["description"] not in str(returned_resource)
+        assert resource["url"] not in str(returned_resource)
