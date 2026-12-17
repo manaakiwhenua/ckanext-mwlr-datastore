@@ -71,10 +71,7 @@ jobs:
         run: >-
           pytest --ckan-ini=test.ini
           --splits 4 --group ${{ matrix.shard }}
-          --cov=ckanext.mwlr_datastore
-          --cov=ckanext.datasetapproval
-          --cov=ckanext.bsi_restricted_resources
-          --cov-report=term-missing --disable-warnings
+          --disable-warnings
           ckanext/mwlr_datastore
           ckanext/datasetapproval
           ckanext/bsi_restricted_resources
@@ -86,7 +83,6 @@ jobs:
       - uses: astral-sh/ruff-action@v3
         with:
           version: "0.13.0"
-          src: "."
 
   package:
     name: package (sdist installs)
